@@ -1,5 +1,7 @@
 # Administrator setup and operations
 
+Start with [the handoff checklist](../HANDOFF.md) for completed work, remaining responsibilities, and acceptance status.
+
 ## Current status
 
 The public source, media manifest, validation, packaging, GitHub workflows, restricted server helper, and recovery tests are prepared. **Production cutover has not been performed.** The existing website remains in its original directory.
@@ -23,7 +25,7 @@ Confirm the current instance ID, account, routing, and available disk space agai
 
 ## 1. Protect GitHub production access
 
-Create a `production` environment in **Settings → Environments**, with deployment branches restricted to the **main branch only**, and no tags allowed. Reviewer approval on every content deployment is optional; branch restriction is required by this design.
+The `production` environment has already been created in **Settings → Environments**, with deployment branches restricted to the **main branch only**, and no tags allowed. Verify these settings before enabling deployment; do not recreate the environment. Reviewer approval on every content deployment is optional; branch restriction is required by this design.
 
 Review branch protection/rulesets and workflow ownership. If lab members must commit directly to `main`, choose protections that preserve that workflow; do not silently require pull requests for all content edits. Changes to workflow files and deployment scripts need review by the responsible infrastructure maintainer.
 

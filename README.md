@@ -2,7 +2,7 @@
 
 Public website source for **https://regal.umd.edu**, maintained independently of the research applications.
 
-> **Setup status:** source and deployment tooling are prepared. Automatic production deployment remains disabled until the administrator completes [initial setup](ops/README.md). Until then, a successful validation run does **not** mean the live website has changed.
+> **Setup status:** source and deployment tooling are prepared. Automatic production deployment remains disabled. The incoming administrator should start with [HANDOFF.md](HANDOFF.md), then complete [initial setup](ops/README.md). Until then, a successful validation run does **not** mean the live website has changed.
 
 ## Edit a page on GitHub
 
