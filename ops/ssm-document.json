@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "2.2",
+  "description": "Deploy REGAL public website files using a fixed unprivileged helper. No arbitrary shell access.",
+  "parameters": {
+    "Action": {"type": "String", "allowedValues": ["deploy", "confirm", "abort", "previous", "status"], "interpolationType": "ENV_VAR"},
+    "Release": {"type": "String", "default": "", "allowedPattern": "^(site-[0-9a-f]{40}-[0-9]+-[0-9]+)?$", "interpolationType": "ENV_VAR"},
+    "Checksum": {"type": "String", "default": "", "allowedPattern": "^([0-9a-f]{64})?$", "interpolationType": "ENV_VAR"}
+  },
+  "mainSteps": [{
+    "action": "aws:runShellScript",
+    "name": "websiteOnly",
+    "precondition": {"StringEquals": ["platformType", "Linux"]},
+    "inputs": {
+      "timeoutSeconds": "420",
+      "runCommand": ["set -eu", "/usr/sbin/runuser -u regal-deploy -- /usr/bin/env -i PATH=/usr/bin:/bin /usr/bin/python3 -I /usr/local/lib/regal-website/deploy.py \"$SSM_Action\" \"$SSM_Release\" \"$SSM_Checksum\""]
+    }
+  }]
+}

@@ -1,0 +1,5 @@
+dist/
+video/
+__pycache__/
+*.pyc
+.venv/

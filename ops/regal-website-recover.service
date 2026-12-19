@@ -1,0 +1,15 @@
+[Unit]
+Description=Recover an unconfirmed REGAL website deployment
+ConditionPathExists=/var/www/regal-website/current
+
+[Service]
+Type=oneshot
+User=regal-deploy
+Group=regal-deploy
+ExecStart=/usr/bin/python3 -I /usr/local/lib/regal-website/deploy.py recover
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/www/regal-website
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
