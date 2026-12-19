@@ -4,9 +4,9 @@
 
 The public source, media manifest, validation, packaging, GitHub workflows, restricted server helper, and recovery tests are prepared. **Production cutover has not been performed.** The existing website remains in its original directory.
 
-Setup attempted with the available identity was blocked by AWS `iam:CreateRole` and `ssm:CreateDocument` denials. The GitHub account has write access but creating the `production` environment returned `403 Must have admin rights to Repository`.
+AWS setup remains blocked by `iam:CreateRole` and `ssm:CreateDocument` denials for the current instance role. GitHub access has been resolved: the owner account created the `production` environment, restricted it to the `main` branch, registered the verified instance ID, and explicitly set `WEBSITE_DEPLOY_ENABLED=false`.
 
-An AWS administrator and a repository administrator must finish the steps below. Do not enable production until all prerequisites and the initial cutover checks pass. Never give website maintainers the server's existing instance role or general SSH access.
+An AWS administrator must complete AWS setup; the remaining host setup and GitHub role ARN/enablement steps follow after that. Do not enable production until all prerequisites and the initial cutover checks pass. Never give website maintainers the server's existing instance role or general SSH access.
 
 ## Verified architecture
 
