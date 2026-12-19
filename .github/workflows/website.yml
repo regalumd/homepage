@@ -1,0 +1,114 @@
+name: Publish website
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Publish main, redeploy a saved release, or roll back to the previous successful release
+        type: choice
+        options: [publish, redeploy, rollback]
+        default: publish
+        required: true
+      release:
+        description: For redeploy only, paste the site-... release tag from a successful run
+        type: string
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: regal-website-production
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    outputs:
+      release: ${{ steps.package.outputs.release }}
+      checksum: ${{ steps.package.outputs.checksum }}
+      operation: ${{ steps.package.outputs.operation }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Test packaging and deployment safety
+        run: python3 -m unittest discover -s tests -v
+      - name: Prepare a validated release
+        id: package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPERATION: ${{ inputs.operation || 'publish' }}
+          SELECTED_RELEASE: ${{ inputs.release }}
+          NEW_RELEASE: site-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: python3 scripts/prepare.py
+      - name: Explain production setup status
+        if: vars.WEBSITE_DEPLOY_ENABLED != 'true'
+        run: |
+          echo '### Production deployment is not enabled' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Website validation completed. No production files were changed. An administrator must finish ops/README.md and set WEBSITE_DEPLOY_ENABLED=true before commits update regal.umd.edu.' >> "$GITHUB_STEP_SUMMARY"
+  deploy:
+    needs: prepare
+    if: vars.WEBSITE_DEPLOY_ENABLED == 'true'
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: us-east-2
+      WEBSITE_INSTANCE_ID: ${{ vars.WEBSITE_INSTANCE_ID }}
+      RELEASE: ${{ needs.prepare.outputs.release }}
+      CHECKSUM: ${{ needs.prepare.outputs.checksum }}
+      OPERATION: ${{ needs.prepare.outputs.operation }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate deployment configuration
+        env:
+          ROLE: ${{ vars.WEBSITE_ROLE_ARN }}
+        run: |
+          test -n "$ROLE" || { echo 'Missing WEBSITE_ROLE_ARN'; exit 1; }
+          test -n "$WEBSITE_INSTANCE_ID" || { echo 'Missing WEBSITE_INSTANCE_ID'; exit 1; }
+      - name: Obtain short-lived AWS credentials
+        uses: aws-actions/configure-aws-credentials@ff717079ee2060e4bcee96c4779b553acc87447c # v4
+        with:
+          role-to-assume: ${{ vars.WEBSITE_ROLE_ARN }}
+          aws-region: us-east-2
+          role-session-name: regal-website-${{ github.run_id }}
+          role-duration-seconds: 3600
+          mask-aws-account-id: true
+      - name: Activate website release
+        id: activate
+        run: |
+          if [ "$OPERATION" = rollback ]; then
+            python3 scripts/ssm.py previous
+          else
+            python3 scripts/ssm.py deploy --release "$RELEASE" --checksum "$CHECKSUM"
+          fi
+      - name: Verify public website
+        env:
+          ACTIVE_RELEASE: ${{ steps.activate.outputs.release }}
+        run: python3 scripts/verify.py "$ACTIVE_RELEASE"
+      - name: Confirm successful deployment
+        id: confirm
+        env:
+          ACTIVE_RELEASE: ${{ steps.activate.outputs.release }}
+        run: python3 scripts/ssm.py confirm --release "$ACTIVE_RELEASE"
+      - name: Restore previous website if verification fails
+        if: failure() && steps.activate.outputs.release != '' && steps.confirm.outcome != 'success'
+        env:
+          ACTIVE_RELEASE: ${{ steps.activate.outputs.release }}
+        run: python3 scripts/ssm.py abort --release "$ACTIVE_RELEASE"
+      - name: Report deployment result
+        if: always()
+        env:
+          ACTIVE_RELEASE: ${{ steps.activate.outputs.release }}
+          CONFIRMED: ${{ steps.confirm.outcome }}
+        run: |
+          printf '### Website deployment\n\nRelease: `%s`\n\nConfirmation: %s\n\n' "$ACTIVE_RELEASE" "$CONFIRMED" >> "$GITHUB_STEP_SUMMARY"
+          echo 'If a run is interrupted before confirmation, the server automatically restores the previous release after ten minutes (plus up to seventy seconds for the recovery timer).' >> "$GITHUB_STEP_SUMMARY"
